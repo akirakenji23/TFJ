@@ -22,6 +22,9 @@
   .btn:disabled{ opacity:.55; }
   .btn.sec{ background:#e7efeb; color:var(--green-d); }
   .err{ color:#c0392b; font-size:13px; margin-top:10px; min-height:16px; }
+  .pw{ position:relative; }
+  .pw input{ padding-right:70px; }
+  .pw-toggle{ position:absolute; right:7px; top:7px; bottom:7px; width:auto; margin:0; padding:0 12px; background:#e7efeb; color:var(--green-d); border:0; border-radius:8px; font-size:12px; font-weight:700; }
 
   /* ---------- app shell ---------- */
   #app{ min-height:100%; display:flex; flex-direction:column; }
@@ -74,7 +77,10 @@
   <div class="fld"><label>Username</label>
     <input id="lu" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="your username"></div>
   <div class="fld"><label>Password</label>
-    <input id="lp" type="password" placeholder="your password"></div>
+    <div class="pw">
+      <input id="lp" type="password" placeholder="your password">
+      <button type="button" class="pw-toggle" id="pwToggle" onclick="togglePw()">Show</button>
+    </div></div>
   <button class="btn" id="loginBtn" onclick="doLogin()">Log in</button>
   <div class="err" id="loginErr"></div>
 </section>
@@ -172,6 +178,7 @@ var PHOTO = null;        // compressed dataURL
 
 /* ---------- helpers ---------- */
 function $(id){ return document.getElementById(id); }
+function togglePw(){ var i=$('lp'), b=$('pwToggle'); if(i.type==='password'){ i.type='text'; b.textContent='Hide'; } else { i.type='password'; b.textContent='Show'; } }
 function money(n){ return 'RM ' + (Number(n)||0).toFixed(2); }
 function toast(msg){ var t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 3200); }
 
