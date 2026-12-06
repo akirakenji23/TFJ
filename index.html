@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Thai Food Journal — Staff</title>
+<style>
+  :root{ --green:#1f6f4a; --green-d:#185a3c; --amber:#b4661a; --bg:#eef1f0; --card:#fff; --line:#e1e7e4; --ink:#17221d; --mut:#687a72; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; }
+  body{ font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  .hidden{ display:none !important; }
+
+  /* ---------- login ---------- */
+  #login{ min-height:100%; display:flex; flex-direction:column; justify-content:center; padding:28px 22px; }
+  #login h1{ font-size:22px; margin:0 0 4px; color:var(--green-d); }
+  #login p{ margin:0 0 26px; color:var(--mut); font-size:13px; }
+  .fld{ margin-bottom:14px; }
+  .fld label{ display:block; font-size:12px; font-weight:700; color:#3c4a44; margin-bottom:6px; }
+  input,select{ width:100%; padding:13px; border:1px solid #cfd8d3; border-radius:11px; font-size:16px; background:#fff; }
+  .btn{ width:100%; padding:14px; border:0; border-radius:12px; background:var(--green); color:#fff; font-size:16px; font-weight:700; }
+  .btn:disabled{ opacity:.55; }
+  .btn.sec{ background:#e7efeb; color:var(--green-d); }
+  .err{ color:#c0392b; font-size:13px; margin-top:10px; min-height:16px; }
+
+  /* ---------- app shell ---------- */
+  #app{ min-height:100%; display:flex; flex-direction:column; }
+  header{ background:var(--green); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:10px; position:sticky; top:0; z-index:5; }
+  header .ttl{ font-weight:700; font-size:15px; }
+  header .sp{ flex:1; }
+  .badge{ padding:4px 11px; border-radius:999px; font-size:12px; font-weight:800; background:#fff; color:var(--green-d); }
+  .badge.emart{ color:#fff; background:var(--amber); }
+  .who{ font-size:11px; opacity:.9; }
+  .logout{ background:rgba(255,255,255,.18); border:0; color:#fff; font-size:12px; font-weight:700; padding:7px 10px; border-radius:9px; }
+
+  main{ flex:1; padding:16px 14px 92px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:15px; padding:16px; margin-bottom:14px; }
+  .card h2{ font-size:15px; margin:0 0 12px; }
+  .ro{ display:flex; gap:10px; } .ro .fld{ flex:1; }
+  .meta{ font-size:12px; color:var(--mut); margin-top:-2px; margin-bottom:12px; }
+
+  .photo-wrap{ border:1.5px dashed #c3d0ca; border-radius:13px; padding:16px; text-align:center; color:var(--mut); }
+  .photo-wrap img{ max-width:100%; border-radius:11px; margin-top:10px; }
+  .cap-btn{ display:inline-block; background:var(--green); color:#fff; padding:12px 18px; border-radius:11px; font-weight:700; font-size:15px; }
+  input[type=file]{ display:none; }
+
+  .calc{ background:#f6faf8; border:1px solid #dcebe3; border-radius:12px; padding:12px 14px; margin-top:4px; }
+  .calc .line{ display:flex; justify-content:space-between; font-size:13px; padding:3px 0; color:#415249; }
+  .calc .line b{ color:var(--ink); }
+  .status{ text-align:center; font-weight:800; font-size:17px; padding:10px; border-radius:10px; margin-top:8px; }
+  .st-tallied{ background:#e4f5ec; color:#1f7a4d; }
+  .st-short{ background:#fdeaea; color:#c0392b; }
+  .st-extra{ background:#fff3e0; color:#b4661a; }
+
+  .list .item{ border:1px solid var(--line); border-radius:11px; padding:11px 12px; margin-bottom:9px; background:#fff; }
+  .list .item .r1{ display:flex; justify-content:space-between; font-weight:700; font-size:14px; }
+  .list .item .r2{ font-size:12px; color:var(--mut); margin-top:3px; }
+  .pill{ font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; }
+
+  nav{ position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); display:flex; }
+  nav button{ flex:1; background:none; border:0; padding:9px 0 11px; font-size:11px; color:var(--mut); font-weight:700; }
+  nav button .ic{ display:block; font-size:19px; margin-bottom:2px; }
+  nav button.on{ color:var(--green); }
+
+  .toast{ position:fixed; left:50%; bottom:76px; transform:translateX(-50%); background:#17221d; color:#fff; padding:11px 16px; border-radius:11px; font-size:13px; max-width:90%; text-align:center; z-index:30; }
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN ===================== -->
+<section id="login">
+  <h1>Thai Food Journal</h1>
+  <p>Staff sign in</p>
+  <div class="fld"><label>Username</label>
+    <input id="lu" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="your username"></div>
+  <div class="fld"><label>Password</label>
+    <input id="lp" type="password" placeholder="your password"></div>
+  <button class="btn" id="loginBtn" onclick="doLogin()">Log in</button>
+  <div class="err" id="loginErr"></div>
+</section>
+
+<!-- ===================== APP ===================== -->
+<section id="app" class="hidden">
+  <header>
+    <div>
+      <div class="ttl">Thai Food Journal</div>
+      <div class="who" id="who"></div>
+    </div>
+    <div class="sp"></div>
+    <span class="badge" id="branchBadge">—</span>
+    <button class="logout" onclick="logout()">Exit</button>
+  </header>
+
+  <main>
+    <!-- TAB 1: CASH BILL -->
+    <div id="tab-bill" class="tab">
+      <div class="card">
+        <h2>New cash bill</h2>
+        <div class="meta" id="billNow">—</div>
+        <div class="fld"><label>Receipt no. *</label><input id="bRcpt" placeholder="e.g. R-00123"></div>
+        <div class="ro">
+          <div class="fld"><label>Payment</label>
+            <select id="bPay"><option>Cash</option><option>QR</option><option>Card</option><option>Other</option></select></div>
+          <div class="fld"><label>Amount (RM) *</label><input id="bAmt" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>
+        </div>
+        <div class="fld"><label>Receipt photo *</label>
+          <div class="photo-wrap">
+            <label class="cap-btn" for="bFile">📷 Take photo</label>
+            <input id="bFile" type="file" accept="image/*" capture="environment" onchange="onPhoto(event)">
+            <div id="bPhotoBox"></div>
+          </div>
+        </div>
+        <button class="btn" id="billBtn" onclick="submitBill()">Submit cash bill</button>
+        <div class="err" id="billErr"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: DAILY SALES CLOSING -->
+    <div id="tab-close" class="tab hidden">
+      <div class="card">
+        <h2>Daily closing sales</h2>
+        <div class="fld"><label>Business date</label><input id="cDate" type="date"></div>
+        <div class="ro">
+          <div class="fld"><label>Opening float (RM)</label><input class="cin" id="cFloat" type="number" inputmode="decimal" step="0.01" value="0"></div>
+          <div class="fld"><label>Cash sales (RM)</label><input class="cin" id="cCash" type="number" inputmode="decimal" step="0.01" value="0"></div>
+        </div>
+        <div class="ro">
+          <div class="fld"><label>QR sales (RM)</label><input class="cin" id="cQr" type="number" inputmode="decimal" step="0.01" value="0"></div>
+          <div class="fld"><label>Card sales (RM)</label><input class="cin" id="cCard" type="number" inputmode="decimal" step="0.01" value="0"></div>
+        </div>
+        <div class="ro">
+          <div class="fld"><label>Petty cash out (RM)</label><input class="cin" id="cPetty" type="number" inputmode="decimal" step="0.01" value="0"></div>
+          <div class="fld"><label>Actual cash counted (RM)</label><input class="cin" id="cCounted" type="number" inputmode="decimal" step="0.01" value="0"></div>
+        </div>
+        <div class="calc">
+          <div class="line"><span>Expected cash in drawer</span><b id="cExpected">RM 0.00</b></div>
+          <div class="line"><span>Counted − expected</span><b id="cVar">RM 0.00</b></div>
+          <div class="line" style="color:var(--mut)"><span>QR + Card (not in drawer)</span><span id="cNoncash">RM 0.00</span></div>
+        </div>
+        <div class="status" id="cStatus">—</div>
+        <div class="fld" style="margin-top:12px"><label>Note (optional)</label><input id="cNote" placeholder="anything to flag"></div>
+        <button class="btn" id="closeBtn" onclick="submitClose()">Post daily sales</button>
+        <div class="err" id="closeErr"></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: BROWSE -->
+    <div id="tab-browse" class="tab hidden">
+      <div class="card">
+        <h2>Today — cash bills</h2>
+        <div class="list" id="listBills"><div class="meta">Loading…</div></div>
+      </div>
+      <div class="card">
+        <h2>Recent — daily closings</h2>
+        <div class="list" id="listCloses"><div class="meta">Loading…</div></div>
+      </div>
+      <button class="btn sec" onclick="loadBrowse()">Refresh</button>
+    </div>
+  </main>
+
+  <nav>
+    <button class="on" id="nav-bill"   onclick="go('bill')"><span class="ic">🧾</span>Cash bill</button>
+    <button          id="nav-close"  onclick="go('close')"><span class="ic">💵</span>Daily sales</button>
+    <button          id="nav-browse" onclick="go('browse')"><span class="ic">📋</span>Browse</button>
+  </nav>
+</section>
+
+<script>
+var EXEC_URL = "https://script.google.com/macros/s/AKfycbxHsGSpeXwCctkbZq27TEv60bFp0tt1tVGYk5seec2mWYTimwLXSw6KGLrrUzXOb4xAcg/exec";
+var SESSION = null;      // { token, staff:{username,fullName,branch} }
+var PHOTO = null;        // compressed dataURL
+
+/* ---------- helpers ---------- */
+function $(id){ return document.getElementById(id); }
+function money(n){ return 'RM ' + (Number(n)||0).toFixed(2); }
+function toast(msg){ var t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 3200); }
+
+function kuchingParts(){
+  var f = new Intl.DateTimeFormat('en-GB',{ timeZone:'Asia/Kuching', year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false });
+  var p={}; f.formatToParts(new Date()).forEach(function(x){ p[x.type]=x.value; });
+  return p;
+}
+function kuchingDate(){ var p=kuchingParts(); return p.year+'-'+p.month+'-'+p.day; }
+function kuchingNow(){ var p=kuchingParts(); return p.day+'/'+p.month+'/'+p.year+'  '+p.hour+':'+p.minute; }
+
+async function api(body){
+  var res = await fetch(EXEC_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body) });
+  var txt = await res.text();
+  try { return JSON.parse(txt); } catch(e){ throw new Error('Could not reach the server. Check your internet.'); }
+}
+function authed(obj){ obj.token = SESSION.token; return obj; }
+
+/* ---------- session ---------- */
+function saveSession(){ try{ localStorage.setItem('tfj_session', JSON.stringify(SESSION)); }catch(e){} }
+function loadSession(){ try{ return JSON.parse(localStorage.getItem('tfj_session')||'null'); }catch(e){ return null; } }
+
+async function doLogin(){
+  var btn=$('loginBtn'); $('loginErr').textContent=''; btn.disabled=true;
+  try{
+    var r = await api({ action:'login', username:$('lu').value, password:$('lp').value });
+    if(!r.ok){
+      $('loginErr').textContent = r.error==='INACTIVE' ? 'This account is disabled. See your manager.' : 'Wrong username or password.';
+      btn.disabled=false; return;
+    }
+    SESSION = { token:r.token, staff:r.staff }; saveSession(); enterApp();
+  }catch(e){ $('loginErr').textContent=e.message; }
+  btn.disabled=false;
+}
+function logout(){ SESSION=null; try{ localStorage.removeItem('tfj_session'); }catch(e){} $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('lp').value=''; }
+
+function enterApp(){
+  var s=SESSION.staff;
+  $('who').textContent = s.fullName + ' · ' + s.username;
+  var b=$('branchBadge'); b.textContent=s.branch; b.className = 'badge' + (s.branch==='Emart'?' emart':'');
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('billNow').textContent = 'Auto date/time: ' + kuchingNow() + '  (Kuching)';
+  $('cDate').value = kuchingDate();
+  go('bill');
+}
+
+/* ---------- tabs ---------- */
+function go(tab){
+  ['bill','close','browse'].forEach(function(t){
+    $('tab-'+t).classList.toggle('hidden', t!==tab);
+    $('nav-'+t).classList.toggle('on', t===tab);
+  });
+  if(tab==='bill') $('billNow').textContent = 'Auto date/time: ' + kuchingNow() + '  (Kuching)';
+  if(tab==='browse') loadBrowse();
+  if(tab==='close') recalc();
+}
+
+/* ---------- cash bill ---------- */
+function onPhoto(ev){
+  var f = ev.target.files && ev.target.files[0];
+  if(!f) return;
+  compress(f).then(function(dataUrl){
+    PHOTO = dataUrl;
+    $('bPhotoBox').innerHTML = '<img src="'+dataUrl+'"><div class="meta" style="margin-top:8px">Tap “Take photo” again to retake.</div>';
+  }).catch(function(){ toast('Could not read that photo, try again.'); });
+}
+function compress(file){
+  return new Promise(function(resolve,reject){
+    var rd=new FileReader();
+    rd.onload=function(){
+      var img=new Image();
+      img.onload=function(){
+        var w=img.width, h=img.height, max=1600;
+        if(w>max||h>max){ if(w>=h){ h=Math.round(h*max/w); w=max; } else { w=Math.round(w*max/h); h=max; } }
+        var c=document.createElement('canvas'); c.width=w; c.height=h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        resolve(c.toDataURL('image/jpeg',0.85));
+      };
+      img.onerror=reject; img.src=rd.result;
+    };
+    rd.onerror=reject; rd.readAsDataURL(file);
+  });
+}
+async function submitBill(){
+  $('billErr').textContent='';
+  var rcpt=$('bRcpt').value.trim(), amt=$('bAmt').value;
+  if(!rcpt){ $('billErr').textContent='Receipt no. is required.'; return; }
+  if(amt==='' || Number(amt)<0){ $('billErr').textContent='Enter a valid amount.'; return; }
+  if(!PHOTO){ $('billErr').textContent='A receipt photo is required.'; return; }
+  var btn=$('billBtn'); btn.disabled=true; btn.textContent='Uploading…';
+  try{
+    var r = await api(authed({ action:'submitCashbill', receiptNo:rcpt, paymentMethod:$('bPay').value, amount:Number(amt), photoBase64:PHOTO }));
+    if(!r.ok){ $('billErr').textContent = errMsg(r.error); if(r.error==='AUTH') return logoutStale(); }
+    else {
+      toast('Saved ✓  ' + (r.photoName||''));
+      $('bRcpt').value=''; $('bAmt').value=''; PHOTO=null; $('bPhotoBox').innerHTML=''; $('bFile').value='';
+    }
+  }catch(e){ $('billErr').textContent=e.message; }
+  btn.disabled=false; btn.textContent='Submit cash bill';
+}
+
+/* ---------- daily closing ---------- */
+function recalc(){
+  var f=num('cFloat'), cash=num('cCash'), qr=num('cQr'), card=num('cCard'), petty=num('cPetty'), counted=num('cCounted');
+  var expected = f + cash - petty;
+  var variance = counted - expected;
+  $('cExpected').textContent = money(expected);
+  $('cVar').textContent = (variance>=0?'+':'') + money(variance).replace('RM ','RM ');
+  $('cNoncash').textContent = money(qr+card);
+  var st=$('cStatus');
+  if(Math.abs(variance)<0.01){ st.textContent='TALLIED ✓'; st.className='status st-tallied'; }
+  else if(variance<0){ st.textContent='SHORT '+money(Math.abs(variance)); st.className='status st-short'; }
+  else { st.textContent='EXTRA '+money(variance); st.className='status st-extra'; }
+}
+function num(id){ var v=Number($(id).value); return isNaN(v)?0:v; }
+
+async function submitClose(){
+  $('closeErr').textContent='';
+  var body = authed({ action:'submitClosing', businessDate:$('cDate').value,
+    openingFloat:num('cFloat'), cashSales:num('cCash'), qrSales:num('cQr'), cardSales:num('cCard'),
+    pettyCash:num('cPetty'), cashCounted:num('cCounted'), note:$('cNote').value });
+  var btn=$('closeBtn'); btn.disabled=true; btn.textContent='Posting…';
+  try{
+    var r = await api(body);
+    if(!r.ok && r.error==='NEEDS_ACK'){
+      var msg = (r.status==='SHORT'?'SHORT':'EXTRA') + ' of ' + money(Math.abs(r.variance)) + '.\nPost anyway and record the variance?';
+      if(confirm(msg)){ body.acknowledged=true; r = await api(body); }
+      else { btn.disabled=false; btn.textContent='Post daily sales'; return; }
+    }
+    if(!r.ok){ $('closeErr').textContent=errMsg(r.error); if(r.error==='AUTH') return logoutStale(); }
+    else { toast('Daily sales posted ✓  ' + r.status); }
+  }catch(e){ $('closeErr').textContent=e.message; }
+  btn.disabled=false; btn.textContent='Post daily sales';
+}
+
+/* ---------- browse ---------- */
+async function loadBrowse(){
+  $('listBills').innerHTML='<div class="meta">Loading…</div>';
+  $('listCloses').innerHTML='<div class="meta">Loading…</div>';
+  try{
+    var rb = await api(authed({ action:'listCashbills', date:kuchingDate() }));
+    renderBills(rb.ok?rb.rows:[]);
+    var rc = await api(authed({ action:'listClosings' }));
+    renderCloses(rc.ok?rc.rows:[]);
+  }catch(e){ $('listBills').innerHTML='<div class="meta">'+e.message+'</div>'; }
+}
+function renderBills(rows){
+  if(!rows.length){ $('listBills').innerHTML='<div class="meta">No cash bills today.</div>'; return; }
+  $('listBills').innerHTML = rows.map(function(x){
+    return '<div class="item"><div class="r1"><span>'+esc(x.receipt_no)+'</span><span>'+money(x.amount)+'</span></div>'+
+           '<div class="r2">'+esc(x.payment_method||'')+' · '+esc(String(x.created_at).slice(11,16))+' · '+esc(x.username)+'</div></div>';
+  }).join('');
+}
+function renderCloses(rows){
+  if(!rows.length){ $('listCloses').innerHTML='<div class="meta">No closings yet.</div>'; return; }
+  $('listCloses').innerHTML = rows.slice(0,14).map(function(x){
+    var cls = x.status==='TALLIED'?'st-tallied':(x.status==='SHORT'?'st-short':'st-extra');
+    return '<div class="item"><div class="r1"><span>'+esc(x.business_date)+'</span>'+
+           '<span class="pill '+cls+'">'+esc(x.status)+'</span></div>'+
+           '<div class="r2">Counted '+money(x.cash_counted)+' · var '+money(x.variance)+' · '+esc(x.username)+'</div></div>';
+  }).join('');
+}
+
+/* ---------- misc ---------- */
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function errMsg(code){
+  return ({ RECEIPT_REQUIRED:'Receipt no. is required.', AMOUNT_INVALID:'Invalid amount.', PHOTO_REQUIRED:'Photo required.',
+            AUTH:'Session expired — please log in again.', ADMIN:'Not allowed.' })[code] || ('Error: '+code);
+}
+function logoutStale(){ toast('Session expired'); setTimeout(logout, 900); }
+
+/* live recalc on closing inputs */
+document.addEventListener('input', function(e){ if(e.target.classList && e.target.classList.contains('cin')) recalc(); });
+
+/* ---------- boot ---------- */
+(function(){
+  var s=loadSession();
+  if(s && s.token && s.staff){ SESSION=s; enterApp(); }
+})();
+</script>
+</body>
+</html>
