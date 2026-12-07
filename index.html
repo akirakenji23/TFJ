@@ -55,7 +55,10 @@
 
   .photo-wrap{ border:1.5px dashed var(--line); border-radius:13px; padding:16px; text-align:center; color:var(--mut); }
   .photo-wrap img{ max-width:100%; border-radius:11px; margin-top:10px; }
-  .cap-btn{ display:inline-block; background:var(--green); color:var(--on-accent); padding:12px 18px; border-radius:11px; font-weight:700; font-size:15px; }
+  .cap-btn{ display:inline-block; width:auto; margin:0; border:0; background:var(--green); color:var(--on-accent); padding:12px 18px; border-radius:11px; font-weight:700; font-size:15px; cursor:pointer; }
+  .cap-btn.alt{ background:var(--chip); color:var(--ink); border:1px solid var(--line); }
+  .camrow{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  #camVid{ width:100%; max-height:62vh; border-radius:12px; background:#000; }
   input[type=file]{ display:none; }
   .flabel{ display:block; font-size:12px; font-weight:700; color:var(--ink); margin:12px 0 6px; }
   .seg{ display:flex; gap:6px; }
@@ -169,8 +172,11 @@
 
         <div class="fld"><label>Receipt / invoice photo *</label>
           <div class="photo-wrap">
-            <label class="cap-btn" for="bFile">📷 Take photo</label>
-            <input id="bFile" type="file" accept="image/*" capture="environment" onchange="onPhoto(event)">
+            <div class="camrow">
+              <button type="button" class="cap-btn" onclick="openCamera('bill','bPhotoBox')">📷 Camera</button>
+              <label class="cap-btn alt" for="bFile">📁 Choose file</label>
+            </div>
+            <input id="bFile" type="file" accept="image/*" onchange="onPhotoG('bill',event,'bPhotoBox')">
             <div id="bPhotoBox"></div>
           </div>
         </div>
@@ -230,8 +236,12 @@
           <button type="button" class="seg-b" data-v="paid" onclick="pick('iStatus',this)">Paid</button>
         </div>
         <div class="fld"><label>Invoice photo *</label>
-          <div class="photo-wrap"><label class="cap-btn" for="iFile">📷 Take photo</label>
-          <input id="iFile" type="file" accept="image/*" capture="environment" onchange="onPhotoG('invoice',event,'iPhotoBox')"><div id="iPhotoBox"></div></div>
+          <div class="photo-wrap">
+            <div class="camrow">
+              <button type="button" class="cap-btn" onclick="openCamera('invoice','iPhotoBox')">📷 Camera</button>
+              <label class="cap-btn alt" for="iFile">📁 Choose file</label>
+            </div>
+            <input id="iFile" type="file" accept="image/*" onchange="onPhotoG('invoice',event,'iPhotoBox')"><div id="iPhotoBox"></div></div>
         </div>
         <button class="btn" id="invBtn" onclick="submitInvoice()">Submit invoice</button>
         <div class="err" id="invErr"></div>
@@ -253,8 +263,12 @@
         <div class="calc" style="margin-top:10px"><div class="line"><span>Total cost</span><b id="tTotal">RM 0.00</b></div></div>
         <div class="fld"><label>Note (optional)</label><input id="tNote" placeholder="e.g. 10kg chicken"></div>
         <div class="fld"><label>Photo (optional)</label>
-          <div class="photo-wrap"><label class="cap-btn" for="tFile">📷 Take photo</label>
-          <input id="tFile" type="file" accept="image/*" capture="environment" onchange="onPhotoG('transfer',event,'tPhotoBox')"><div id="tPhotoBox"></div></div>
+          <div class="photo-wrap">
+            <div class="camrow">
+              <button type="button" class="cap-btn" onclick="openCamera('transfer','tPhotoBox')">📷 Camera</button>
+              <label class="cap-btn alt" for="tFile">📁 Choose file</label>
+            </div>
+            <input id="tFile" type="file" accept="image/*" onchange="onPhotoG('transfer',event,'tPhotoBox')"><div id="tPhotoBox"></div></div>
         </div>
         <button class="btn" id="trfBtn" onclick="submitTransfer()">Submit transfer</button>
         <div class="err" id="trfErr"></div>
@@ -308,6 +322,18 @@
     <button          id="nav-summary"  onclick="go('summary')"><span class="ic">📊</span>Summary</button>
     <button          id="nav-browse"   onclick="go('browse')"><span class="ic">📋</span>Browse</button>
   </nav>
+
+  <div id="cam" class="sheet hidden">
+    <div class="sheet-box" style="padding:12px">
+      <video id="camVid" autoplay playsinline muted></video>
+      <div class="camrow" style="margin-top:10px">
+        <button class="btn" style="flex:1" onclick="camCapture()">📸 Capture</button>
+        <button class="btn sec" style="flex:1" onclick="camSwitch()">🔄 Flip</button>
+        <button class="btn sec" style="flex:1" onclick="camClose()">Cancel</button>
+      </div>
+      <div class="err" id="camErr"></div>
+    </div>
+  </div>
 
   <div id="settings" class="sheet hidden">
     <div class="sheet-box">
@@ -427,6 +453,34 @@ function onPhotoG(key, ev, boxId){
   }).catch(function(){ toast('Could not read that photo, try again.'); });
 }
 function onPhoto(ev){ onPhotoG('bill', ev, 'bPhotoBox'); }
+
+/* live camera (works on Windows tablets / laptops / phones via getUserMedia) */
+var CAM={stream:null,key:null,box:null,facing:'environment'};
+async function openCamera(key, boxId){
+  CAM.key=key; CAM.box=boxId; $('camErr').textContent='';
+  var fileId = key==='bill'?'bFile':(key==='invoice'?'iFile':'tFile');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ $(fileId).click(); return; }
+  $('cam').classList.remove('hidden'); await camStart();
+}
+async function camStart(){
+  camStop();
+  try{ CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:CAM.facing}, audio:false}); $('camVid').srcObject=CAM.stream; }
+  catch(e){ $('camErr').textContent='Camera not available ('+(e.name||e.message)+'). Close and use “Choose file”.'; }
+}
+function camStop(){ if(CAM.stream){ CAM.stream.getTracks().forEach(function(t){t.stop();}); CAM.stream=null; } }
+function camClose(){ camStop(); $('cam').classList.add('hidden'); }
+async function camSwitch(){ CAM.facing = CAM.facing==='environment'?'user':'environment'; await camStart(); }
+function camCapture(){
+  var v=$('camVid'); if(!v.videoWidth){ $('camErr').textContent='Camera still starting…'; return; }
+  var max=1600, w=v.videoWidth, h=v.videoHeight;
+  if(w>max||h>max){ if(w>=h){ h=Math.round(h*max/w); w=max; } else { w=Math.round(w*max/h); h=max; } }
+  var c=document.createElement('canvas'); c.width=w; c.height=h;
+  c.getContext('2d').drawImage(v,0,0,w,h);
+  var d=c.toDataURL('image/jpeg',0.85);
+  PHOTOS[CAM.key]=d;
+  $(CAM.box).innerHTML='<img src="'+d+'"><div class="meta" style="margin-top:8px">Tap “Camera” again to retake.</div>';
+  camClose();
+}
 function compress(file){
   return new Promise(function(resolve,reject){
     var rd=new FileReader();
