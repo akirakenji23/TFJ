@@ -18,7 +18,7 @@
  *      Copy the Web app URL and send it back to Claude.
  *****************************************************************/
 
-var VERSION       = '1.2.0';
+var VERSION       = '1.3.0';
 var TZ            = 'Asia/Kuching';
 var BRANCHES      = ['AEON', 'Emart'];
 var TOKEN_TTL_HOURS = 12;
@@ -28,7 +28,13 @@ var BRANCH_HEADERS   = ['name','active'];
 var CASHBILL_HEADERS = ['id','created_at','bill_date','branch','username','doc_type','company','receipt_no','paid_by','payment_method','amount','items_json','drive_file_id','drive_url','photo_name'];
 var DOC_TYPES  = ['Handwritten cash bill','Invoice','Cash bill receipt'];
 var PAID_BYS   = ['TILL','Petty cash','Transfer'];
-var CLOSING_HEADERS  = ['id','created_at','business_date','branch','username','opening_float','cash_sales','qr_sales','card_sales','petty_cash','cash_counted','expected_cash','variance','status','note'];
+// Daily sales — columns mirror the dashboard's daily_sales for a clean sync.
+var PAY_FIELDS = ['cash','card','mastercard','visa','qr','acs_qr','ewallet','grabfood','foodpanda','other'];
+var CLOSING_HEADERS  = ['id','created_at','business_date','branch','username',
+  'cash','card','mastercard','visa','qr','acs_qr','ewallet','grabfood','foodpanda','other',
+  'discounts','sst','covers','turnover','cash_counted','till_bills','net_sales','cash_to_bank','short','extra','status','note'];
+var INVOICE_HEADERS  = ['id','created_at','invoice_date','due_date','branch','username','supplier','invoice_no','pay_status','amount','items_json','drive_file_id','drive_url','photo_name'];
+var TRANSFER_HEADERS = ['id','created_at','transfer_date','from_branch','to_branch','username','total_cost','items_json','note','status','drive_file_id','drive_url','photo_name'];
 
 /* ===================== config / secrets ===================== */
 function props(){ return PropertiesService.getScriptProperties(); }
@@ -73,6 +79,27 @@ function appendObj(name, headers, obj){
   var cur = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0];
   s.appendRow(cur.map(function(h){ return obj.hasOwnProperty(h) ? obj[h] : ''; }));
 }
+function findRow(name, pred){
+  var s = sheet(name);
+  var data = s.getDataRange().getValues();
+  if (data.length < 2) return null;
+  var head = data[0];
+  for (var r=1; r<data.length; r++){ var o = rowToObj(head, data[r]); if (pred(o)) return { row:r+1, rec:o }; }
+  return null;
+}
+function updateRowObj(name, rowNum, headers, obj){
+  var s = ensureHeaders(name, headers);
+  var cur = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0];
+  var existing = s.getRange(rowNum, 1, 1, cur.length).getValues()[0];
+  s.getRange(rowNum, 1, 1, cur.length).setValues([ cur.map(function(h,i){ return obj.hasOwnProperty(h) ? obj[h] : existing[i]; }) ]);
+}
+function normItems(arr){
+  return Array.isArray(arr) ? arr.map(function(it){
+    var unit = num(it.unit), qty = num(it.qty) || 1;
+    return { desc: String(it.desc||'').trim(), unit: unit, qty: qty, total: +(unit*qty).toFixed(2) };
+  }).filter(function(it){ return it.desc || it.total; }) : [];
+}
+function sumItems(items){ return +items.reduce(function(s,it){ return s + it.total; }, 0).toFixed(2); }
 function readAll(name){
   var s = sheet(name);
   var data = s.getDataRange().getValues();
@@ -162,9 +189,9 @@ function touch(row){ setCell(row, 'updated_at', fmt(new Date())); }
 // Opening the Web App URL in a browser serves the staff mobile app.
 // (All data calls use doPost below, so the API still works.)
 function doGet(e){
-  var t = HtmlService.createTemplateFromFile('app');
-  t.EXEC_URL = ScriptApp.getService().getUrl();
-  return t.evaluate()
+  var html = (typeof appHtml === 'function') ? appHtml().replace(/__EXEC_URL__/g, ScriptApp.getService().getUrl())
+                                             : '<!doctype html><p>Staff app is hosted on GitHub Pages.</p>';
+  return HtmlService.createHtmlOutput(html)
     .setTitle('Thai Food Journal — Staff')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -188,8 +215,13 @@ function route(b){
     case 'login':            return actLogin(b);
     case 'submitCashbill':   return actSubmitCashbill(b);
     case 'submitClosing':    return actSubmitClosing(b);
+    case 'submitInvoice':    return actSubmitInvoice(b);
+    case 'submitTransfer':   return actSubmitTransfer(b);
     case 'listCashbills':    return actListCashbills(b);
     case 'listClosings':     return actListClosings(b);
+    case 'listInvoices':     return actListInvoices(b);
+    case 'listTransfers':    return actListTransfers(b);
+    case 'summary':          return actSummary(b);
     /* dashboard / admin (requires ADMIN_KEY) */
     case 'adminListStaff':   return actAdminListStaff(b);
     case 'adminCreateStaff': return actAdminCreateStaff(b);
@@ -255,28 +287,98 @@ function actSubmitCashbill(b){
   return { ok:true, id:id, amount:amount, driveUrl:up.url, driveFileId:up.fileId, photoName:up.name };
 }
 
+// Sum cash bills paid from the TILL (cash register) for a branch on a date.
+function sumTillBills(branch, dateStr){
+  return readAll('Cashbills').reduce(function(s, x){
+    if (x.branch === branch && String(x.bill_date).slice(0,10) === dateStr &&
+        String(x.paid_by).toUpperCase() === 'TILL'){ s += num(x.amount); }
+    return s;
+  }, 0);
+}
+
 function actSubmitClosing(b){
   var au = authStaff(b); if (!au) return { ok:false, error:'AUTH' };
-  var now = new Date();
-  var bd  = b.businessDate || Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
-  var openingFloat = num(b.openingFloat), cash = num(b.cashSales), qr = num(b.qrSales),
-      card = num(b.cardSales), petty = num(b.pettyCash), counted = num(b.cashCounted);
+  var now  = new Date();
+  var when = parseDate(b.businessDate, now);
+  var bd   = Utilities.formatDate(when, TZ, 'yyyy-MM-dd');
 
-  // Cash drawer reconciliation (QR/card do not hit the drawer):
-  var expected = +(openingFloat + cash - petty).toFixed(2);
-  var variance = +(counted - expected).toFixed(2);
-  var status   = Math.abs(variance) < 0.01 ? 'TALLIED' : (variance < 0 ? 'SHORT' : 'EXTRA');
+  var P = b.payments || {};
+  var pay = {};
+  var gross = 0;
+  PAY_FIELDS.forEach(function(k){ pay[k] = num(P[k]); gross += pay[k]; });
+  var discounts = num(b.discounts), sst = num(b.sst), covers = num(b.covers) || 0,
+      turnover  = num(b.turnover),  counted = num(b.cashCounted);
 
-  // Staff cannot post a non-tallied drawer silently — they must acknowledge.
+  var net       = turnover > 0 ? turnover : +gross.toFixed(2);
+  var tillBills  = +sumTillBills(au.branch, bd).toFixed(2);
+  var cashToBank = +(pay.cash - tillBills).toFixed(2);           // cash banked after paying till bills
+  var variance   = +(counted - cashToBank).toFixed(2);
+  var status     = Math.abs(variance) < 0.01 ? 'TALLIED' : (variance < 0 ? 'SHORT' : 'EXTRA');
+
   if (status !== 'TALLIED' && b.acknowledged !== true){
-    return { ok:false, error:'NEEDS_ACK', expected:expected, variance:variance, status:status };
+    return { ok:false, error:'NEEDS_ACK', expected:cashToBank, variance:variance, status:status, tillBills:tillBills };
   }
+
+  var row = { created_at:fmt(now), business_date:bd, branch:au.branch, username:au.username,
+    discounts:discounts, sst:sst, covers:covers, turnover:turnover, cash_counted:counted,
+    till_bills:tillBills, net_sales:net, cash_to_bank:cashToBank, short:(variance<0?-variance:0),
+    extra:(variance>0?variance:0), status:status, note:String(b.note||'') };
+  PAY_FIELDS.forEach(function(k){ row[k] = pay[k]; });
+
+  var existing = findRow('Closings', function(x){ return x.branch===au.branch && String(x.business_date).slice(0,10)===bd; });
+  if (existing){ row.id = existing.rec.id || Utilities.getUuid(); updateRowObj('Closings', existing.row, CLOSING_HEADERS, row); }
+  else { row.id = Utilities.getUuid(); appendObj('Closings', CLOSING_HEADERS, row); }
+
+  return { ok:true, id:row.id, net:net, tillBills:tillBills, cashToBank:cashToBank, variance:variance, status:status };
+}
+
+function actSubmitInvoice(b){
+  var au = authStaff(b); if (!au) return { ok:false, error:'AUTH' };
+  var now  = new Date();
+  var when = parseDate(b.invoiceDate, now);
+  var invDateStr = Utilities.formatDate(when, TZ, 'yyyy-MM-dd');
+  var supplier = String(b.supplier||'').trim();
+  var invNo    = String(b.invoiceNo||'').trim();
+  if (!supplier) return { ok:false, error:'SUPPLIER_REQUIRED' };
+  if (!invNo)    return { ok:false, error:'INVOICE_NO_REQUIRED' };
+  if (!b.photoBase64) return { ok:false, error:'PHOTO_REQUIRED' };
+
+  var items = normItems(b.items);
+  var amount = items.length ? sumItems(items) : num(b.amount);
+  if (amount < 0) return { ok:false, error:'AMOUNT_INVALID' };
+
+  var up = savePhotoIn(invoiceRoot(), au.branch, au.username, invNo, amount, 'Invoice: '+supplier, b.photoBase64, when);
   var id = Utilities.getUuid();
-  sheet('Closings', CLOSING_HEADERS).appendRow([
-    id, fmt(now), bd, au.branch, au.username,
-    openingFloat, cash, qr, card, petty, counted, expected, variance, status, String(b.note||'')
-  ]);
-  return { ok:true, id:id, expected:expected, variance:variance, status:status };
+  appendObj('Invoices', INVOICE_HEADERS, {
+    id:id, created_at:fmt(now), invoice_date:invDateStr, due_date:(b.dueDate||''),
+    branch:au.branch, username:au.username, supplier:supplier, invoice_no:invNo,
+    pay_status:(b.payStatus==='paid'?'paid':'unpaid'), amount:amount,
+    items_json:JSON.stringify(items), drive_file_id:up.fileId, drive_url:up.url, photo_name:up.name
+  });
+  return { ok:true, id:id, amount:amount, driveUrl:up.url };
+}
+
+function actSubmitTransfer(b){
+  var au = authStaff(b); if (!au) return { ok:false, error:'AUTH' };
+  var now  = new Date();
+  var when = parseDate(b.transferDate, now);
+  var tDate = Utilities.formatDate(when, TZ, 'yyyy-MM-dd');
+  var toB  = String(b.toBranch||'').trim();
+  if (BRANCHES.indexOf(toB) < 0) return { ok:false, error:'BRANCH_INVALID' };
+  if (toB === au.branch)         return { ok:false, error:'SAME_BRANCH' };
+
+  var items = normItems(b.items);
+  if (!items.length) return { ok:false, error:'ITEMS_REQUIRED' };
+  var total = sumItems(items);
+
+  var up = b.photoBase64 ? savePhotoIn(transferRoot(), au.branch, au.username, 'TRF', total, 'Transfer to '+toB, b.photoBase64, when) : {fileId:'',url:'',name:''};
+  var id = Utilities.getUuid();
+  appendObj('Transfers', TRANSFER_HEADERS, {
+    id:id, created_at:fmt(now), transfer_date:tDate, from_branch:au.branch, to_branch:toB,
+    username:au.username, total_cost:total, items_json:JSON.stringify(items),
+    note:String(b.note||''), status:'sent', drive_file_id:up.fileId, drive_url:up.url, photo_name:up.name
+  });
+  return { ok:true, id:id, total:total, driveUrl:up.url };
 }
 
 function actListCashbills(b){
@@ -289,9 +391,30 @@ function actListCashbills(b){
 function actListClosings(b){
   var au = authStaff(b); if (!au) return { ok:false, error:'AUTH' };
   var rows = readAll('Closings').filter(function(x){ return x.branch === au.branch; });
-  if (b.date) rows = rows.filter(function(x){ return String(x.business_date) === b.date; });
+  if (b.date) rows = rows.filter(function(x){ return String(x.business_date).slice(0,10) === b.date; });
+  rows.sort(function(a,c){ return String(c.business_date).localeCompare(String(a.business_date)); });
+  return { ok:true, rows: rows };
+}
+function actListInvoices(b){
+  var au = authStaff(b); if (!au) return { ok:false, error:'AUTH' };
+  var rows = readAll('Invoices').filter(function(x){ return x.branch === au.branch; });
   rows.sort(function(a,c){ return String(c.created_at).localeCompare(String(a.created_at)); });
   return { ok:true, rows: rows };
+}
+function actListTransfers(b){
+  var au = authStaff(b); if (!au) return { ok:false, error:'AUTH' };
+  var rows = readAll('Transfers').filter(function(x){ return x.from_branch === au.branch || x.to_branch === au.branch; });
+  rows.sort(function(a,c){ return String(c.created_at).localeCompare(String(a.created_at)); });
+  return { ok:true, rows: rows };
+}
+// One call feeding the Summary tab (branch-scoped).
+function actSummary(b){
+  var au = authStaff(b); if (!au) return { ok:false, error:'AUTH' };
+  return { ok:true, branch: au.branch,
+    closings:  readAll('Closings').filter(function(x){ return x.branch === au.branch; }),
+    cashbills: readAll('Cashbills').filter(function(x){ return x.branch === au.branch; }),
+    transfers: readAll('Transfers').filter(function(x){ return x.from_branch === au.branch || x.to_branch === au.branch; })
+  };
 }
 
 /* ===================== admin / dashboard actions ===================== */
@@ -345,7 +468,9 @@ function actAdminSync(b){
     branches:  BRANCHES,
     staff:     readAll('Staff').map(scrubStaff),
     cashbills: readAll('Cashbills'),
-    closings:  readAll('Closings')
+    closings:  readAll('Closings'),
+    invoices:  readAll('Invoices'),
+    transfers: readAll('Transfers')
   };
 }
 
@@ -354,15 +479,18 @@ function getOrCreateChild(parent, name){
   var it = parent.getFoldersByName(name);
   return it.hasNext() ? it.next() : parent.createFolder(name);
 }
-function receiptRoot(){
-  var finance = getOrCreateChild(DriveApp.getRootFolder(), 'Finance');
-  return getOrCreateChild(finance, '2. RECEIPT');
-}
+function financeRoot(){ return getOrCreateChild(DriveApp.getRootFolder(), 'Finance'); }
+function receiptRoot(){  return getOrCreateChild(financeRoot(), '2. RECEIPT'); }
+function invoiceRoot(){  return getOrCreateChild(financeRoot(), '3. INVOICE'); }
+function transferRoot(){ return getOrCreateChild(financeRoot(), '5. TRANSFER'); }
 function monthFolderName(d){
   return Utilities.formatDate(d, TZ, 'MMM').toLowerCase() + Utilities.formatDate(d, TZ, 'yy'); // nov26
 }
 function savePhoto(branch, username, receiptNo, amount, payment, b64, when){
-  var folder = getOrCreateChild(receiptRoot(), monthFolderName(when));
+  return savePhotoIn(receiptRoot(), branch, username, receiptNo, amount, payment, b64, when);
+}
+function savePhotoIn(root, branch, username, receiptNo, amount, payment, b64, when){
+  var folder = getOrCreateChild(root, monthFolderName(when));
   var clean  = b64.indexOf(',') >= 0 ? b64.split(',')[1] : b64;
   var bytes  = Utilities.base64Decode(clean);
   var safe   = function(x){ return String(x).replace(/[^A-Za-z0-9._-]/g,''); };
@@ -381,13 +509,15 @@ function setup(){
   var s = ss();
   sheet('Staff',     STAFF_HEADERS);
   sheet('Branches',  BRANCH_HEADERS);
-  sheet('Cashbills', CASHBILL_HEADERS);
-  sheet('Closings',  CLOSING_HEADERS);
+  ensureHeaders('Cashbills', CASHBILL_HEADERS);
+  ensureHeaders('Closings',  CLOSING_HEADERS);
+  ensureHeaders('Invoices',  INVOICE_HEADERS);
+  ensureHeaders('Transfers', TRANSFER_HEADERS);
 
   var br = sheet('Branches');
   if (br.getLastRow() === 1){ BRANCHES.forEach(function(x){ br.appendRow([x, 'active']); }); }
 
-  receiptRoot();        // make sure Finance > 2. RECEIPT exists
+  receiptRoot(); invoiceRoot(); transferRoot();   // make sure Finance subfolders exist
   signingKey();
   var ak = adminKey();
 
