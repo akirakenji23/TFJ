@@ -3,9 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1f6f4a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Thai Food Journal — Staff</title>
 <style>
   :root{ --green:#1f6f4a; --green-d:#185a3c; --amber:#b4661a; --bg:#eef1f0; --card:#fff; --line:#e1e7e4; --ink:#17221d; --mut:#687a72; }
+  html[data-theme="dark"]{ --bg:#0f1c17; --card:#17241e; --line:#28362e; --ink:#e8efe9; --mut:#9fb0a7; }
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body{ margin:0; height:100%; }
   body{ font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink); }
@@ -16,8 +24,8 @@
   #login h1{ font-size:22px; margin:0 0 4px; color:var(--green-d); }
   #login p{ margin:0 0 26px; color:var(--mut); font-size:13px; }
   .fld{ margin-bottom:14px; }
-  .fld label{ display:block; font-size:12px; font-weight:700; color:#3c4a44; margin-bottom:6px; }
-  input,select{ width:100%; padding:13px; border:1px solid #cfd8d3; border-radius:11px; font-size:16px; background:#fff; }
+  .fld label{ display:block; font-size:12px; font-weight:700; color:var(--ink); margin-bottom:6px; }
+  input,select{ width:100%; padding:13px; border:1px solid var(--line); border-radius:11px; font-size:16px; background:var(--card); color:var(--ink); }
   .btn{ width:100%; padding:14px; border:0; border-radius:12px; background:var(--green); color:#fff; font-size:16px; font-weight:700; }
   .btn:disabled{ opacity:.55; }
   .btn.sec{ background:#e7efeb; color:var(--green-d); }
@@ -42,30 +50,49 @@
   .ro{ display:flex; gap:10px; } .ro .fld{ flex:1; }
   .meta{ font-size:12px; color:var(--mut); margin-top:-2px; margin-bottom:12px; }
 
-  .photo-wrap{ border:1.5px dashed #c3d0ca; border-radius:13px; padding:16px; text-align:center; color:var(--mut); }
+  .photo-wrap{ border:1.5px dashed var(--line); border-radius:13px; padding:16px; text-align:center; color:var(--mut); }
   .photo-wrap img{ max-width:100%; border-radius:11px; margin-top:10px; }
   .cap-btn{ display:inline-block; background:var(--green); color:#fff; padding:12px 18px; border-radius:11px; font-weight:700; font-size:15px; }
   input[type=file]{ display:none; }
+  .flabel{ display:block; font-size:12px; font-weight:700; color:var(--ink); margin:12px 0 6px; }
+  .seg{ display:flex; gap:6px; }
+  .seg-b{ flex:1; width:auto; margin:0; padding:9px 5px; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; font-size:12px; font-weight:700; }
+  .seg-b.on{ background:var(--green); color:#fff; border-color:var(--green); }
+  .item-row{ display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+  .item-row .d{ flex:2; min-width:0; } .item-row .u{ width:74px; } .item-row .q{ width:50px; }
+  .item-row .t{ width:82px; text-align:right; font-variant-numeric:tabular-nums; color:var(--mut); font-size:13px; }
+  .item-row input{ padding:9px; font-size:14px; }
+  .item-row .rm{ width:32px; padding:0; background:#fbe9e7; color:#b23b32; border:0; border-radius:8px; font-weight:800; font-size:16px; }
 
-  .calc{ background:#f6faf8; border:1px solid #dcebe3; border-radius:12px; padding:12px 14px; margin-top:4px; }
-  .calc .line{ display:flex; justify-content:space-between; font-size:13px; padding:3px 0; color:#415249; }
+  .calc{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-top:4px; }
+  .calc .line{ display:flex; justify-content:space-between; font-size:13px; padding:3px 0; color:var(--mut); }
   .calc .line b{ color:var(--ink); }
   .status{ text-align:center; font-weight:800; font-size:17px; padding:10px; border-radius:10px; margin-top:8px; }
   .st-tallied{ background:#e4f5ec; color:#1f7a4d; }
   .st-short{ background:#fdeaea; color:#c0392b; }
   .st-extra{ background:#fff3e0; color:#b4661a; }
 
-  .list .item{ border:1px solid var(--line); border-radius:11px; padding:11px 12px; margin-bottom:9px; background:#fff; }
+  .list .item{ border:1px solid var(--line); border-radius:11px; padding:11px 12px; margin-bottom:9px; background:var(--card); }
   .list .item .r1{ display:flex; justify-content:space-between; font-weight:700; font-size:14px; }
   .list .item .r2{ font-size:12px; color:var(--mut); margin-top:3px; }
   .pill{ font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; }
 
-  nav{ position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); display:flex; }
+  nav{ position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--line); display:flex; }
   nav button{ flex:1; background:none; border:0; padding:9px 0 11px; font-size:11px; color:var(--mut); font-weight:700; }
   nav button .ic{ display:block; font-size:19px; margin-bottom:2px; }
   nav button.on{ color:var(--green); }
 
   .toast{ position:fixed; left:50%; bottom:76px; transform:translateX(-50%); background:#17221d; color:#fff; padding:11px 16px; border-radius:11px; font-size:13px; max-width:90%; text-align:center; z-index:30; }
+  .gear{ background:rgba(255,255,255,.18); border:0; color:#fff; font-size:15px; padding:7px 10px; border-radius:9px; }
+  .sheet{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:flex-end; z-index:50; }
+  .sheet-box{ background:var(--card); color:var(--ink); width:100%; border-radius:16px 16px 0 0; padding:18px 18px 28px; }
+  .sheet-box h3{ margin:0 0 14px; font-size:16px; }
+  .set-row{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-size:14px; }
+  .chip{ width:auto; margin:0 0 0 8px; padding:8px 14px; border:1px solid var(--line); border-radius:9px; background:var(--card); color:var(--ink); font-weight:700; font-size:13px; }
+  .chip.on{ background:var(--green); color:#fff; border-color:var(--green); }
+  .swatches{ display:flex; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+  .sw{ width:34px; height:34px; border-radius:50%; border:2px solid var(--card); box-shadow:0 0 0 1px var(--line); padding:0; }
+  input[type=color]{ width:48px; height:34px; padding:2px; border:1px solid var(--line); border-radius:8px; }
 </style>
 </head>
 <body>
@@ -94,6 +121,7 @@
     </div>
     <div class="sp"></div>
     <span class="badge" id="branchBadge">—</span>
+    <button class="gear" onclick="toggleSettings()" aria-label="Appearance">⚙</button>
     <button class="logout" onclick="logout()">Exit</button>
   </header>
 
@@ -103,13 +131,32 @@
       <div class="card">
         <h2>New cash bill</h2>
         <div class="meta" id="billNow">—</div>
-        <div class="fld"><label>Receipt no. *</label><input id="bRcpt" placeholder="e.g. R-00123"></div>
-        <div class="ro">
-          <div class="fld"><label>Payment</label>
-            <select id="bPay"><option>Cash</option><option>QR</option><option>Card</option><option>Other</option></select></div>
-          <div class="fld"><label>Amount (RM) *</label><input id="bAmt" type="number" inputmode="decimal" step="0.01" placeholder="0.00"></div>
+
+        <label class="flabel">Document type</label>
+        <div class="seg" id="bDoc">
+          <button type="button" class="seg-b on" data-v="Handwritten cash bill" onclick="pick('bDoc',this)">Handwritten</button>
+          <button type="button" class="seg-b" data-v="Invoice" onclick="pick('bDoc',this)">Invoice</button>
+          <button type="button" class="seg-b" data-v="Cash bill receipt" onclick="pick('bDoc',this)">Receipt</button>
         </div>
-        <div class="fld"><label>Receipt photo *</label>
+
+        <div class="ro">
+          <div class="fld"><label>Company / supplier</label><input id="bCo" placeholder="e.g. ABC Trading"></div>
+          <div class="fld"><label>Bill / invoice no. *</label><input id="bRcpt" placeholder="e.g. R-00123"></div>
+        </div>
+
+        <label class="flabel">Items</label>
+        <div id="bItems"></div>
+        <button type="button" class="btn sec" style="margin-top:4px" onclick="addItem()">+ Add item</button>
+        <div class="calc" style="margin-top:10px"><div class="line"><span>Total</span><b id="bTotal">RM 0.00</b></div></div>
+
+        <label class="flabel">Paid by</label>
+        <div class="seg" id="bPaid">
+          <button type="button" class="seg-b on" data-v="TILL" onclick="pick('bPaid',this)">TILL</button>
+          <button type="button" class="seg-b" data-v="Petty cash" onclick="pick('bPaid',this)">Petty cash</button>
+          <button type="button" class="seg-b" data-v="Transfer" onclick="pick('bPaid',this)">Transfer</button>
+        </div>
+
+        <div class="fld"><label>Receipt / invoice photo *</label>
           <div class="photo-wrap">
             <label class="cap-btn" for="bFile">📷 Take photo</label>
             <input id="bFile" type="file" accept="image/*" capture="environment" onchange="onPhoto(event)">
@@ -169,6 +216,18 @@
     <button          id="nav-close"  onclick="go('close')"><span class="ic">💵</span>Daily sales</button>
     <button          id="nav-browse" onclick="go('browse')"><span class="ic">📋</span>Browse</button>
   </nav>
+
+  <div id="settings" class="sheet hidden">
+    <div class="sheet-box">
+      <h3>Appearance</h3>
+      <div class="set-row"><span>Theme</span>
+        <div><button class="chip" id="chipLight" onclick="setTheme('light')">Light</button><button class="chip" id="chipDark" onclick="setTheme('dark')">Dark</button></div></div>
+      <div class="set-row"><span>Accent colour</span></div>
+      <div class="swatches" id="swatches"></div>
+      <div class="set-row"><span>Custom colour</span><input type="color" id="accentPicker" onchange="setAccent(this.value)"></div>
+      <button class="btn" onclick="toggleSettings()">Done</button>
+    </div>
+  </div>
 </section>
 
 <script>
@@ -179,6 +238,24 @@ var PHOTO = null;        // compressed dataURL
 /* ---------- helpers ---------- */
 function $(id){ return document.getElementById(id); }
 function togglePw(){ var i=$('lp'), b=$('pwToggle'); if(i.type==='password'){ i.type='text'; b.textContent='Hide'; } else { i.type='password'; b.textContent='Show'; } }
+
+/* ---------- appearance / colour customisation ---------- */
+var ACCENTS=['#1f6f4a','#0f766e','#146c94','#2563eb','#6d28d9','#db2777','#c0392b','#b4661a','#4b5563'];
+function lsGet(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function shade(hex,p){ try{ var n=parseInt(hex.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255,f=function(x){return Math.max(0,Math.min(255,Math.round(x*(100+p)/100)));}; return '#'+[f(r),f(g),f(b)].map(function(v){return ('0'+v.toString(16)).slice(-2);}).join(''); }catch(e){ return hex; } }
+function applyTheme(){
+  var t=lsGet('tfj_theme','light'); document.documentElement.setAttribute('data-theme',t);
+  var a=lsGet('tfj_accent','#1f6f4a'); var root=document.documentElement.style;
+  root.setProperty('--green',a); root.setProperty('--green-d',shade(a,-20));
+  var m=document.querySelector('meta[name=theme-color]'); if(m) m.setAttribute('content',a);
+  var cl=$('chipLight'),cd=$('chipDark'); if(cl&&cd){ cl.classList.toggle('on',t==='light'); cd.classList.toggle('on',t==='dark'); }
+  var ap=$('accentPicker'); if(ap) ap.value=a;
+}
+function setTheme(t){ lsSet('tfj_theme',t); applyTheme(); }
+function setAccent(c){ lsSet('tfj_accent',c); applyTheme(); }
+function renderSwatches(){ var el=$('swatches'); if(!el) return; el.innerHTML=ACCENTS.map(function(c){ return '<button class="sw" style="background:'+c+'" aria-label="'+c+'" onclick="setAccent(\''+c+'\')"></button>'; }).join(''); }
+function toggleSettings(){ var s=$('settings'); s.classList.toggle('hidden'); if(!s.classList.contains('hidden')){ renderSwatches(); applyTheme(); } }
 function money(n){ return 'RM ' + (Number(n)||0).toFixed(2); }
 function toast(msg){ var t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 3200); }
 
@@ -222,6 +299,7 @@ function enterApp(){
   $('login').classList.add('hidden'); $('app').classList.remove('hidden');
   $('billNow').textContent = 'Auto date/time: ' + kuchingNow() + '  (Kuching)';
   $('cDate').value = kuchingDate();
+  if(!$('bItems').children.length) addItem();
   go('bill');
 }
 
@@ -262,20 +340,45 @@ function compress(file){
     rd.onerror=reject; rd.readAsDataURL(file);
   });
 }
+/* segmented pickers + line items */
+function pick(group,btn){ $(group).querySelectorAll('.seg-b').forEach(function(b){ b.classList.remove('on'); }); btn.classList.add('on'); }
+function segVal(group){ var on=$(group).querySelector('.seg-b.on'); return on?on.getAttribute('data-v'):''; }
+function addItem(desc,unit,qty){
+  var d=document.createElement('div'); d.className='item-row';
+  d.innerHTML='<input class="d" placeholder="Description" value="'+(desc?esc(desc):'')+'">'+
+    '<input class="u" type="number" inputmode="decimal" step="0.01" placeholder="Unit" value="'+(unit!=null?unit:'')+'" oninput="recalcBill()">'+
+    '<input class="q" type="number" inputmode="numeric" step="1" placeholder="Qty" value="'+(qty!=null?qty:1)+'" oninput="recalcBill()">'+
+    '<span class="t">RM 0.00</span>'+
+    '<button type="button" class="rm" onclick="this.parentNode.remove();recalcBill()">×</button>';
+  $('bItems').appendChild(d); recalcBill();
+}
+function recalcBill(){
+  var total=0;
+  $('bItems').querySelectorAll('.item-row').forEach(function(r){
+    var u=Number(r.querySelector('.u').value)||0, q=Number(r.querySelector('.q').value)||0, t=u*q;
+    total+=t; r.querySelector('.t').textContent=money(t);
+  });
+  $('bTotal').textContent=money(total);
+}
+function gatherItems(){
+  return Array.prototype.map.call($('bItems').querySelectorAll('.item-row'), function(r){
+    return { desc:r.querySelector('.d').value.trim(), unit:Number(r.querySelector('.u').value)||0, qty:Number(r.querySelector('.q').value)||0 };
+  }).filter(function(it){ return it.desc || it.unit; });
+}
+function resetBill(){ $('bRcpt').value=''; $('bCo').value=''; PHOTO=null; $('bPhotoBox').innerHTML=''; $('bFile').value=''; $('bItems').innerHTML=''; addItem(); }
+
 async function submitBill(){
   $('billErr').textContent='';
-  var rcpt=$('bRcpt').value.trim(), amt=$('bAmt').value;
-  if(!rcpt){ $('billErr').textContent='Receipt no. is required.'; return; }
-  if(amt==='' || Number(amt)<0){ $('billErr').textContent='Enter a valid amount.'; return; }
-  if(!PHOTO){ $('billErr').textContent='A receipt photo is required.'; return; }
+  var rcpt=$('bRcpt').value.trim(), items=gatherItems();
+  if(!rcpt){ $('billErr').textContent='Bill / invoice no. is required.'; return; }
+  if(!items.length){ $('billErr').textContent='Add at least one item.'; return; }
+  if(!PHOTO){ $('billErr').textContent='A receipt / invoice photo is required.'; return; }
   var btn=$('billBtn'); btn.disabled=true; btn.textContent='Uploading…';
   try{
-    var r = await api(authed({ action:'submitCashbill', receiptNo:rcpt, paymentMethod:$('bPay').value, amount:Number(amt), photoBase64:PHOTO }));
+    var r = await api(authed({ action:'submitCashbill', docType:segVal('bDoc'), company:$('bCo').value.trim(),
+      receiptNo:rcpt, paidBy:segVal('bPaid'), items:items, photoBase64:PHOTO }));
     if(!r.ok){ $('billErr').textContent = errMsg(r.error); if(r.error==='AUTH') return logoutStale(); }
-    else {
-      toast('Saved ✓  ' + (r.photoName||''));
-      $('bRcpt').value=''; $('bAmt').value=''; PHOTO=null; $('bPhotoBox').innerHTML=''; $('bFile').value='';
-    }
+    else { toast('Saved ✓  '+money(r.amount)); resetBill(); }
   }catch(e){ $('billErr').textContent=e.message; }
   btn.disabled=false; btn.textContent='Submit cash bill';
 }
@@ -328,8 +431,9 @@ async function loadBrowse(){
 function renderBills(rows){
   if(!rows.length){ $('listBills').innerHTML='<div class="meta">No cash bills today.</div>'; return; }
   $('listBills').innerHTML = rows.map(function(x){
+    var meta=[x.doc_type, x.company, (x.paid_by||x.payment_method)?('paid: '+(x.paid_by||x.payment_method)):''].filter(Boolean).map(esc).join(' · ');
     return '<div class="item"><div class="r1"><span>'+esc(x.receipt_no)+'</span><span>'+money(x.amount)+'</span></div>'+
-           '<div class="r2">'+esc(x.payment_method||'')+' · '+esc(String(x.created_at).slice(11,16))+' · '+esc(x.username)+'</div></div>';
+           '<div class="r2">'+meta+' · '+esc(String(x.created_at).slice(11,16))+'</div></div>';
   }).join('');
 }
 function renderCloses(rows){
@@ -355,6 +459,7 @@ document.addEventListener('input', function(e){ if(e.target.classList && e.targe
 
 /* ---------- boot ---------- */
 (function(){
+  applyTheme();
   var s=loadSession();
   if(s && s.token && s.staff){ SESSION=s; enterApp(); }
 })();
