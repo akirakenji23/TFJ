@@ -18,14 +18,14 @@
  *      Copy the Web app URL and send it back to Claude.
  *****************************************************************/
 
-var VERSION       = '1.1.1';
+var VERSION       = '1.2.0';
 var TZ            = 'Asia/Kuching';
 var BRANCHES      = ['AEON', 'Emart'];
 var TOKEN_TTL_HOURS = 12;
 
 var STAFF_HEADERS    = ['username','full_name','salt','pass_hash','branch','status','created_at','updated_at'];
 var BRANCH_HEADERS   = ['name','active'];
-var CASHBILL_HEADERS = ['id','created_at','branch','username','doc_type','company','receipt_no','paid_by','payment_method','amount','items_json','drive_file_id','drive_url','photo_name'];
+var CASHBILL_HEADERS = ['id','created_at','bill_date','branch','username','doc_type','company','receipt_no','paid_by','payment_method','amount','items_json','drive_file_id','drive_url','photo_name'];
 var DOC_TYPES  = ['Handwritten cash bill','Invoice','Cash bill receipt'];
 var PAID_BYS   = ['TILL','Petty cash','Transfer'];
 var CLOSING_HEADERS  = ['id','created_at','business_date','branch','username','opening_float','cash_sales','qr_sales','card_sales','petty_cash','cash_counted','expected_cash','variance','status','note'];
@@ -216,9 +216,17 @@ function actLogin(b){
   };
 }
 
+function parseDate(s, fallback){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||''));
+  if (!m) return fallback;
+  return new Date(Number(m[1]), Number(m[2])-1, Number(m[3]), 12, 0, 0);
+}
+
 function actSubmitCashbill(b){
   var au = authStaff(b); if (!au) return { ok:false, error:'AUTH' };
   var now = new Date();
+  var billWhen = parseDate(b.billDate, now);                 // bill date (can be backdated)
+  var billDateStr = Utilities.formatDate(billWhen, TZ, 'yyyy-MM-dd');
   var receiptNo = String(b.receiptNo||'').trim();
   if (!receiptNo) return { ok:false, error:'RECEIPT_REQUIRED' };
   if (!b.photoBase64) return { ok:false, error:'PHOTO_REQUIRED' };
@@ -235,10 +243,10 @@ function actSubmitCashbill(b){
   var amount = items.length ? +items.reduce(function(s,it){ return s + it.total; }, 0).toFixed(2) : num(b.amount);
   if (amount < 0) return { ok:false, error:'AMOUNT_INVALID' };
 
-  var up = savePhoto(au.branch, au.username, receiptNo, amount, paidBy || docType, b.photoBase64, now);
+  var up = savePhoto(au.branch, au.username, receiptNo, amount, paidBy || docType, b.photoBase64, billWhen);
   var id = Utilities.getUuid();
   appendObj('Cashbills', CASHBILL_HEADERS, {
-    id:id, created_at:fmt(now), branch:au.branch, username:au.username,
+    id:id, created_at:fmt(now), bill_date:billDateStr, branch:au.branch, username:au.username,
     doc_type:docType, company:company, receipt_no:receiptNo,
     paid_by:paidBy, payment_method:paidBy, amount:amount,
     items_json: JSON.stringify(items),
