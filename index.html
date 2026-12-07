@@ -81,8 +81,13 @@
   .pill{ font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px; }
 
   nav{ position:fixed; bottom:0; left:0; right:0; background:var(--card); border-top:1px solid var(--line); display:flex; }
-  nav button{ flex:1; background:none; border:0; padding:9px 0 11px; font-size:11px; color:var(--mut); font-weight:700; }
-  nav button .ic{ display:block; font-size:19px; margin-bottom:2px; }
+  nav button{ flex:1; min-width:0; background:none; border:0; padding:8px 0 10px; font-size:9.5px; color:var(--mut); font-weight:700; }
+  nav button .ic{ display:block; font-size:16px; margin-bottom:2px; }
+  .sgrid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tile{ background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .tile .tl{ font-size:12px; color:var(--mut); }
+  .tile .tv{ font-size:20px; font-weight:800; margin-top:4px; }
+  .chart svg{ display:block; }
   nav button.on{ color:var(--green); }
 
   .toast{ position:fixed; left:50%; bottom:76px; transform:translateX(-50%); background:#17221d; color:#fff; padding:11px 16px; border-radius:11px; font-size:13px; max-width:90%; text-align:center; z-index:30; }
@@ -177,24 +182,23 @@
     <!-- TAB 2: DAILY SALES CLOSING -->
     <div id="tab-close" class="tab hidden">
       <div class="card">
-        <h2>Daily closing sales</h2>
-        <div class="fld"><label>Business date</label><input id="cDate" type="date"></div>
+        <h2>Daily sales</h2>
+        <div class="fld"><label>Business date</label><input id="cDate" type="date" onchange="onCDate()"></div>
+        <div id="cPayFields"></div>
         <div class="ro">
-          <div class="fld"><label>Opening float (RM)</label><input class="cin" id="cFloat" type="number" inputmode="decimal" step="0.01" value="0"></div>
-          <div class="fld"><label>Cash sales (RM)</label><input class="cin" id="cCash" type="number" inputmode="decimal" step="0.01" value="0"></div>
+          <div class="fld"><label>Discounts / comps (RM)</label><input class="cin" id="cDisc" type="number" inputmode="decimal" step="0.01" value="0"></div>
+          <div class="fld"><label>SST collected (RM)</label><input class="cin" id="cSst" type="number" inputmode="decimal" step="0.01" value="0"></div>
         </div>
         <div class="ro">
-          <div class="fld"><label>QR sales (RM)</label><input class="cin" id="cQr" type="number" inputmode="decimal" step="0.01" value="0"></div>
-          <div class="fld"><label>Card sales (RM)</label><input class="cin" id="cCard" type="number" inputmode="decimal" step="0.01" value="0"></div>
+          <div class="fld"><label>Covers (pax)</label><input class="cin" id="cCovers" type="number" inputmode="numeric" step="1" value="0"></div>
+          <div class="fld"><label>Turnover / GTO (blank = total)</label><input class="cin" id="cTurn" type="number" inputmode="decimal" step="0.01" placeholder="auto"></div>
         </div>
-        <div class="ro">
-          <div class="fld"><label>Petty cash out (RM)</label><input class="cin" id="cPetty" type="number" inputmode="decimal" step="0.01" value="0"></div>
-          <div class="fld"><label>Actual cash counted (RM)</label><input class="cin" id="cCounted" type="number" inputmode="decimal" step="0.01" value="0"></div>
-        </div>
+        <div class="fld"><label>Actual cash counted (after till cash bills)</label><input class="cin" id="cCounted" type="number" inputmode="decimal" step="0.01" value="0"></div>
         <div class="calc">
-          <div class="line"><span>Expected cash in drawer</span><b id="cExpected">RM 0.00</b></div>
-          <div class="line"><span>Counted − expected</span><b id="cVar">RM 0.00</b></div>
-          <div class="line" style="color:var(--mut)"><span>QR + Card (not in drawer)</span><span id="cNoncash">RM 0.00</span></div>
+          <div class="line"><span>Total sales (all channels)</span><b id="cGross">RM 0.00</b></div>
+          <div class="line"><span>Cash sales</span><span id="cCashShow">RM 0.00</span></div>
+          <div class="line"><span>− Cash bills paid from till</span><span id="cTill">RM 0.00</span></div>
+          <div class="line"><span>= Expected cash to bank</span><b id="cExpected">RM 0.00</b></div>
         </div>
         <div class="status" id="cStatus">—</div>
         <div class="fld" style="margin-top:12px"><label>Note (optional)</label><input id="cNote" placeholder="anything to flag"></div>
@@ -203,15 +207,94 @@
       </div>
     </div>
 
-    <!-- TAB 3: BROWSE -->
+    <!-- TAB: INVOICE -->
+    <div id="tab-invoice" class="tab hidden">
+      <div class="card">
+        <h2>New invoice</h2>
+        <div class="meta">Photo filed to Finance ▸ 3. INVOICE ▸ [month]</div>
+        <div class="ro">
+          <div class="fld"><label>Supplier *</label><input id="iSup" placeholder="e.g. ABC Trading"></div>
+          <div class="fld"><label>Invoice no. *</label><input id="iNo" placeholder="INV-001"></div>
+        </div>
+        <div class="ro">
+          <div class="fld"><label>Invoice date</label><input id="iDate" type="date"></div>
+          <div class="fld"><label>Due date</label><input id="iDue" type="date"></div>
+        </div>
+        <label class="flabel">Items</label>
+        <div id="iItems"></div>
+        <button type="button" class="btn sec" style="margin-top:4px" onclick="addItemG('iItems')">+ Add item</button>
+        <div class="calc" style="margin-top:10px"><div class="line"><span>Total</span><b id="iTotal">RM 0.00</b></div></div>
+        <label class="flabel">Status</label>
+        <div class="seg" id="iStatus">
+          <button type="button" class="seg-b on" data-v="unpaid" onclick="pick('iStatus',this)">Unpaid</button>
+          <button type="button" class="seg-b" data-v="paid" onclick="pick('iStatus',this)">Paid</button>
+        </div>
+        <div class="fld"><label>Invoice photo *</label>
+          <div class="photo-wrap"><label class="cap-btn" for="iFile">📷 Take photo</label>
+          <input id="iFile" type="file" accept="image/*" capture="environment" onchange="onPhotoG('invoice',event,'iPhotoBox')"><div id="iPhotoBox"></div></div>
+        </div>
+        <button class="btn" id="invBtn" onclick="submitInvoice()">Submit invoice</button>
+        <div class="err" id="invErr"></div>
+      </div>
+    </div>
+
+    <!-- TAB: TRANSFER -->
+    <div id="tab-transfer" class="tab hidden">
+      <div class="card">
+        <h2>Stock transfer out</h2>
+        <div class="ro">
+          <div class="fld"><label>From</label><input id="tFrom" disabled></div>
+          <div class="fld"><label>To branch</label><select id="tTo"></select></div>
+        </div>
+        <div class="fld"><label>Transfer date</label><input id="tDate" type="date"></div>
+        <label class="flabel">Items</label>
+        <div id="tItems"></div>
+        <button type="button" class="btn sec" style="margin-top:4px" onclick="addItemG('tItems')">+ Add item</button>
+        <div class="calc" style="margin-top:10px"><div class="line"><span>Total cost</span><b id="tTotal">RM 0.00</b></div></div>
+        <div class="fld"><label>Note (optional)</label><input id="tNote" placeholder="e.g. 10kg chicken"></div>
+        <div class="fld"><label>Photo (optional)</label>
+          <div class="photo-wrap"><label class="cap-btn" for="tFile">📷 Take photo</label>
+          <input id="tFile" type="file" accept="image/*" capture="environment" onchange="onPhotoG('transfer',event,'tPhotoBox')"><div id="tPhotoBox"></div></div>
+        </div>
+        <button class="btn" id="trfBtn" onclick="submitTransfer()">Submit transfer</button>
+        <div class="err" id="trfErr"></div>
+      </div>
+    </div>
+
+    <!-- TAB: SUMMARY -->
+    <div id="tab-summary" class="tab hidden">
+      <div class="card">
+        <h2>Summary</h2>
+        <div class="seg" id="sPeriod" style="margin-bottom:12px">
+          <button type="button" class="seg-b on" data-v="today" onclick="pick('sPeriod',this);renderSummary()">Today</button>
+          <button type="button" class="seg-b" data-v="yesterday" onclick="pick('sPeriod',this);renderSummary()">Yesterday</button>
+          <button type="button" class="seg-b" data-v="mtd" onclick="pick('sPeriod',this);renderSummary()">Month</button>
+        </div>
+        <div class="sgrid" id="sTiles"></div>
+        <h2 style="margin-top:16px">Net sales — last 14 days</h2>
+        <div id="sChart" class="chart"><div class="meta">Loading…</div></div>
+        <button class="btn sec" style="margin-top:12px" onclick="loadSummary()">Refresh</button>
+        <div class="err" id="sErr"></div>
+      </div>
+    </div>
+
+    <!-- TAB: BROWSE -->
     <div id="tab-browse" class="tab hidden">
       <div class="card">
         <h2>Today — cash bills</h2>
         <div class="list" id="listBills"><div class="meta">Loading…</div></div>
       </div>
       <div class="card">
-        <h2>Recent — daily closings</h2>
+        <h2>Recent — daily sales</h2>
         <div class="list" id="listCloses"><div class="meta">Loading…</div></div>
+      </div>
+      <div class="card">
+        <h2>Recent — invoices</h2>
+        <div class="list" id="listInvoices"><div class="meta">Loading…</div></div>
+      </div>
+      <div class="card">
+        <h2>Recent — transfers</h2>
+        <div class="list" id="listTransfers"><div class="meta">Loading…</div></div>
       </div>
       <button class="btn sec" onclick="loadBrowse()">Refresh</button>
     </div>
@@ -219,8 +302,11 @@
 
   <nav>
     <button class="on" id="nav-bill"   onclick="go('bill')"><span class="ic">🧾</span>Cash bill</button>
-    <button          id="nav-close"  onclick="go('close')"><span class="ic">💵</span>Daily sales</button>
-    <button          id="nav-browse" onclick="go('browse')"><span class="ic">📋</span>Browse</button>
+    <button          id="nav-close"    onclick="go('close')"><span class="ic">💵</span>Sales</button>
+    <button          id="nav-invoice"  onclick="go('invoice')"><span class="ic">📄</span>Invoice</button>
+    <button          id="nav-transfer" onclick="go('transfer')"><span class="ic">🔁</span>Transfer</button>
+    <button          id="nav-summary"  onclick="go('summary')"><span class="ic">📊</span>Summary</button>
+    <button          id="nav-browse"   onclick="go('browse')"><span class="ic">📋</span>Browse</button>
   </nav>
 
   <div id="settings" class="sheet hidden">
@@ -239,7 +325,7 @@
 <script>
 var EXEC_URL = "https://script.google.com/macros/s/AKfycbxHsGSpeXwCctkbZq27TEv60bFp0tt1tVGYk5seec2mWYTimwLXSw6KGLrrUzXOb4xAcg/exec";
 var SESSION = null;      // { token, staff:{username,fullName,branch} }
-var PHOTO = null;        // compressed dataURL
+var PHOTOS = {};         // compressed dataURLs per form: bill, invoice, transfer
 
 /* ---------- helpers ---------- */
 function $(id){ return document.getElementById(id); }
@@ -307,30 +393,40 @@ function enterApp(){
   $('billNow').textContent = 'Auto date/time: ' + kuchingNow() + '  (Kuching)';
   $('cDate').value = kuchingDate();
   $('bBillDate').value = kuchingDate();
-  if(!$('bItems').children.length) addItem();
+  $('iDate').value = kuchingDate();
+  $('tDate').value = kuchingDate();
+  $('tFrom').value = s.branch;
+  $('tTo').innerHTML = ['AEON','Emart'].filter(function(x){ return x!==s.branch; }).map(function(x){ return '<option>'+x+'</option>'; }).join('');
+  buildPayFields();
+  if(!$('bItems').children.length) addItemG('bItems');
+  if(!$('iItems').children.length) addItemG('iItems');
+  if(!$('tItems').children.length) addItemG('tItems');
   go('bill');
 }
 
 /* ---------- tabs ---------- */
+var TABS=['bill','close','invoice','transfer','summary','browse'];
 function go(tab){
-  ['bill','close','browse'].forEach(function(t){
+  TABS.forEach(function(t){
     $('tab-'+t).classList.toggle('hidden', t!==tab);
     $('nav-'+t).classList.toggle('on', t===tab);
   });
   if(tab==='bill') $('billNow').textContent = 'Auto date/time: ' + kuchingNow() + '  (Kuching)';
   if(tab==='browse') loadBrowse();
-  if(tab==='close') recalc();
+  if(tab==='close') onCDate();
+  if(tab==='summary') loadSummary();
 }
 
-/* ---------- cash bill ---------- */
-function onPhoto(ev){
+/* ---------- photos (per form) ---------- */
+function onPhotoG(key, ev, boxId){
   var f = ev.target.files && ev.target.files[0];
   if(!f) return;
   compress(f).then(function(dataUrl){
-    PHOTO = dataUrl;
-    $('bPhotoBox').innerHTML = '<img src="'+dataUrl+'"><div class="meta" style="margin-top:8px">Tap “Take photo” again to retake.</div>';
+    PHOTOS[key] = dataUrl;
+    $(boxId).innerHTML = '<img src="'+dataUrl+'"><div class="meta" style="margin-top:8px">Tap “Take photo” again to retake.</div>';
   }).catch(function(){ toast('Could not read that photo, try again.'); });
 }
+function onPhoto(ev){ onPhotoG('bill', ev, 'bPhotoBox'); }
 function compress(file){
   return new Promise(function(resolve,reject){
     var rd=new FileReader();
@@ -348,92 +444,189 @@ function compress(file){
     rd.onerror=reject; rd.readAsDataURL(file);
   });
 }
-/* segmented pickers + line items */
+
+/* ---------- segmented pickers + generic line items ---------- */
 function pick(group,btn){ $(group).querySelectorAll('.seg-b').forEach(function(b){ b.classList.remove('on'); }); btn.classList.add('on'); }
 function segVal(group){ var on=$(group).querySelector('.seg-b.on'); return on?on.getAttribute('data-v'):''; }
-function addItem(desc,unit,qty){
+var TOTALID={ bItems:'bTotal', iItems:'iTotal', tItems:'tTotal' };
+function addItemG(cid, desc,unit,qty){
   var d=document.createElement('div'); d.className='item-row';
   d.innerHTML='<input class="d" placeholder="Description" value="'+(desc?esc(desc):'')+'">'+
-    '<input class="u" type="number" inputmode="decimal" step="0.01" placeholder="Unit" value="'+(unit!=null?unit:'')+'" oninput="recalcBill()">'+
-    '<input class="q" type="number" inputmode="numeric" step="1" placeholder="Qty" value="'+(qty!=null?qty:1)+'" oninput="recalcBill()">'+
+    '<input class="u" type="number" inputmode="decimal" step="0.01" placeholder="Unit" value="'+(unit!=null?unit:'')+'" oninput="recalcItems(\''+cid+'\')">'+
+    '<input class="q" type="number" inputmode="numeric" step="1" placeholder="Qty" value="'+(qty!=null?qty:1)+'" oninput="recalcItems(\''+cid+'\')">'+
     '<span class="t">RM 0.00</span>'+
-    '<button type="button" class="rm" onclick="this.parentNode.remove();recalcBill()">×</button>';
-  $('bItems').appendChild(d); recalcBill();
+    '<button type="button" class="rm" onclick="this.parentNode.remove();recalcItems(\''+cid+'\')">×</button>';
+  $(cid).appendChild(d); recalcItems(cid);
 }
-function recalcBill(){
+function recalcItems(cid){
   var total=0;
-  $('bItems').querySelectorAll('.item-row').forEach(function(r){
+  $(cid).querySelectorAll('.item-row').forEach(function(r){
     var u=Number(r.querySelector('.u').value)||0, q=Number(r.querySelector('.q').value)||0, t=u*q;
     total+=t; r.querySelector('.t').textContent=money(t);
   });
-  $('bTotal').textContent=money(total);
+  if(TOTALID[cid] && $(TOTALID[cid])) $(TOTALID[cid]).textContent=money(total);
+  return total;
 }
-function gatherItems(){
-  return Array.prototype.map.call($('bItems').querySelectorAll('.item-row'), function(r){
+function gatherItemsG(cid){
+  return Array.prototype.map.call($(cid).querySelectorAll('.item-row'), function(r){
     return { desc:r.querySelector('.d').value.trim(), unit:Number(r.querySelector('.u').value)||0, qty:Number(r.querySelector('.q').value)||0 };
   }).filter(function(it){ return it.desc || it.unit; });
 }
-function resetBill(){ $('bRcpt').value=''; $('bCo').value=''; $('bBillDate').value=kuchingDate(); PHOTO=null; $('bPhotoBox').innerHTML=''; $('bFile').value=''; $('bItems').innerHTML=''; addItem(); }
+/* cash-bill wrappers (keep existing handlers working) */
+function addItem(d,u,q){ addItemG('bItems',d,u,q); }
+function recalcBill(){ recalcItems('bItems'); }
+function gatherItems(){ return gatherItemsG('bItems'); }
+function resetBill(){ $('bRcpt').value=''; $('bCo').value=''; $('bBillDate').value=kuchingDate(); PHOTOS.bill=null; $('bPhotoBox').innerHTML=''; $('bFile').value=''; $('bItems').innerHTML=''; addItemG('bItems'); }
 
 async function submitBill(){
   $('billErr').textContent='';
-  var rcpt=$('bRcpt').value.trim(), items=gatherItems();
+  var rcpt=$('bRcpt').value.trim(), items=gatherItemsG('bItems');
   if(!rcpt){ $('billErr').textContent='Bill / invoice no. is required.'; return; }
   if(!items.length){ $('billErr').textContent='Add at least one item.'; return; }
-  if(!PHOTO){ $('billErr').textContent='A receipt / invoice photo is required.'; return; }
+  if(!PHOTOS.bill){ $('billErr').textContent='A receipt / invoice photo is required.'; return; }
   var btn=$('billBtn'); btn.disabled=true; btn.textContent='Uploading…';
   try{
     var r = await api(authed({ action:'submitCashbill', docType:segVal('bDoc'), company:$('bCo').value.trim(),
-      billDate:$('bBillDate').value, receiptNo:rcpt, paidBy:segVal('bPaid'), items:items, photoBase64:PHOTO }));
+      billDate:$('bBillDate').value, receiptNo:rcpt, paidBy:segVal('bPaid'), items:items, photoBase64:PHOTOS.bill }));
     if(!r.ok){ $('billErr').textContent = errMsg(r.error); if(r.error==='AUTH') return logoutStale(); }
     else { toast('Saved ✓  '+money(r.amount)); resetBill(); }
   }catch(e){ $('billErr').textContent=e.message; }
   btn.disabled=false; btn.textContent='Submit cash bill';
 }
 
-/* ---------- daily closing ---------- */
+/* ---------- invoice ---------- */
+async function submitInvoice(){
+  $('invErr').textContent='';
+  var sup=$('iSup').value.trim(), no=$('iNo').value.trim(), items=gatherItemsG('iItems');
+  if(!sup){ $('invErr').textContent='Supplier is required.'; return; }
+  if(!no){ $('invErr').textContent='Invoice no. is required.'; return; }
+  if(!items.length){ $('invErr').textContent='Add at least one item.'; return; }
+  if(!PHOTOS.invoice){ $('invErr').textContent='An invoice photo is required.'; return; }
+  var btn=$('invBtn'); btn.disabled=true; btn.textContent='Uploading…';
+  try{
+    var r = await api(authed({ action:'submitInvoice', supplier:sup, invoiceNo:no, invoiceDate:$('iDate').value,
+      dueDate:$('iDue').value, payStatus:segVal('iStatus'), items:items, photoBase64:PHOTOS.invoice }));
+    if(!r.ok){ $('invErr').textContent=errMsg(r.error); if(r.error==='AUTH') return logoutStale(); }
+    else { toast('Invoice saved ✓  '+money(r.amount));
+      $('iSup').value='';$('iNo').value='';$('iDue').value='';$('iDate').value=kuchingDate();
+      PHOTOS.invoice=null;$('iPhotoBox').innerHTML='';$('iFile').value='';$('iItems').innerHTML='';addItemG('iItems'); }
+  }catch(e){ $('invErr').textContent=e.message; }
+  btn.disabled=false; btn.textContent='Submit invoice';
+}
+
+/* ---------- stock transfer ---------- */
+async function submitTransfer(){
+  $('trfErr').textContent='';
+  var items=gatherItemsG('tItems');
+  if(!$('tTo').value){ $('trfErr').textContent='Pick a destination branch.'; return; }
+  if(!items.length){ $('trfErr').textContent='Add at least one item.'; return; }
+  var btn=$('trfBtn'); btn.disabled=true; btn.textContent='Sending…';
+  try{
+    var r = await api(authed({ action:'submitTransfer', toBranch:$('tTo').value, transferDate:$('tDate').value,
+      items:items, note:$('tNote').value, photoBase64:PHOTOS.transfer||null }));
+    if(!r.ok){ $('trfErr').textContent=errMsg(r.error); if(r.error==='AUTH') return logoutStale(); }
+    else { toast('Transfer sent ✓  '+money(r.total));
+      $('tItems').innerHTML='';addItemG('tItems');$('tNote').value='';$('tDate').value=kuchingDate();
+      PHOTOS.transfer=null;$('tPhotoBox').innerHTML='';$('tFile').value=''; }
+  }catch(e){ $('trfErr').textContent=e.message; }
+  btn.disabled=false; btn.textContent='Submit transfer';
+}
+
+/* ---------- daily sales (branch-specific) ---------- */
+var PAYLABELS={cash:'Cash',card:'Card (other/debit)',mastercard:'Mastercard',visa:'Visa',qr:'DuitNow QR',acs_qr:'ACS QR e-money (AEON)',ewallet:'E-wallet (TNG/GrabPay)',grabfood:'GrabFood',foodpanda:'foodpanda',other:'Other'};
+var BRANCHPAY={ AEON:['cash','card','mastercard','visa','qr','acs_qr','ewallet','grabfood','foodpanda','other'],
+                Emart:['cash','card','qr','ewallet','grabfood','foodpanda','other'] };
+var CURRENT_TILL=0, TILL_CACHE={};
+function payKeys(){ return BRANCHPAY[SESSION.staff.branch] || BRANCHPAY.AEON; }
+function payFld(k){ return '<div class="fld"><label>'+PAYLABELS[k]+' (RM)</label><input class="cin" id="pay_'+k+'" type="number" inputmode="decimal" step="0.01" value="0"></div>'; }
+function buildPayFields(){
+  var keys=payKeys(), html='';
+  for(var i=0;i<keys.length;i+=2){ html+='<div class="ro">'+payFld(keys[i])+(keys[i+1]?payFld(keys[i+1]):'')+'</div>'; }
+  $('cPayFields').innerHTML=html;
+}
+function payVals(){ var o={}; payKeys().forEach(function(k){ o[k]=num('pay_'+k); }); return o; }
+function num(id){ var e=$(id); var v=e?Number(e.value):0; return isNaN(v)?0:v; }
+async function fetchTill(){
+  var d=$('cDate').value; if(!d){ CURRENT_TILL=0; return; }
+  if(TILL_CACHE[d]!=null){ CURRENT_TILL=TILL_CACHE[d]; return; }
+  try{
+    var r=await api(authed({action:'listCashbills', date:d})); var sum=0;
+    if(r.ok) r.rows.forEach(function(x){ if(String(x.bill_date||x.created_at).slice(0,10)===d && String(x.paid_by||'').toUpperCase()==='TILL') sum+=Number(x.amount)||0; });
+    CURRENT_TILL=sum; TILL_CACHE[d]=sum;
+  }catch(e){ CURRENT_TILL=0; }
+}
+async function onCDate(){ await fetchTill(); recalc(); }
 function recalc(){
-  var f=num('cFloat'), cash=num('cCash'), qr=num('cQr'), card=num('cCard'), petty=num('cPetty'), counted=num('cCounted');
-  var expected = f + cash - petty;
-  var variance = counted - expected;
-  $('cExpected').textContent = money(expected);
-  $('cVar').textContent = (variance>=0?'+':'') + money(variance).replace('RM ','RM ');
-  $('cNoncash').textContent = money(qr+card);
+  if(!$('pay_cash')) return;
+  var gross=0; payKeys().forEach(function(k){ gross+=num('pay_'+k); });
+  var cash=num('pay_cash'), counted=num('cCounted'), till=CURRENT_TILL||0;
+  var expected=+(cash-till).toFixed(2), variance=+(counted-expected).toFixed(2);
+  $('cGross').textContent=money(gross);
+  $('cCashShow').textContent=money(cash);
+  $('cTill').textContent='− '+money(till);
+  $('cExpected').textContent=money(expected);
   var st=$('cStatus');
   if(Math.abs(variance)<0.01){ st.textContent='TALLIED ✓'; st.className='status st-tallied'; }
   else if(variance<0){ st.textContent='SHORT '+money(Math.abs(variance)); st.className='status st-short'; }
   else { st.textContent='EXTRA '+money(variance); st.className='status st-extra'; }
 }
-function num(id){ var v=Number($(id).value); return isNaN(v)?0:v; }
-
 async function submitClose(){
   $('closeErr').textContent='';
-  var body = authed({ action:'submitClosing', businessDate:$('cDate').value,
-    openingFloat:num('cFloat'), cashSales:num('cCash'), qrSales:num('cQr'), cardSales:num('cCard'),
-    pettyCash:num('cPetty'), cashCounted:num('cCounted'), note:$('cNote').value });
+  var body = authed({ action:'submitClosing', businessDate:$('cDate').value, payments:payVals(),
+    discounts:num('cDisc'), sst:num('cSst'), covers:num('cCovers'),
+    turnover:($('cTurn').value===''?0:num('cTurn')), cashCounted:num('cCounted'), note:$('cNote').value });
   var btn=$('closeBtn'); btn.disabled=true; btn.textContent='Posting…';
   try{
     var r = await api(body);
     if(!r.ok && r.error==='NEEDS_ACK'){
-      var msg = (r.status==='SHORT'?'SHORT':'EXTRA') + ' of ' + money(Math.abs(r.variance)) + '.\nPost anyway and record the variance?';
-      if(confirm(msg)){ body.acknowledged=true; r = await api(body); }
+      var msg=(r.status==='SHORT'?'SHORT':'EXTRA')+' of '+money(Math.abs(r.variance))+' (expected to bank '+money(r.expected)+').\nPost anyway and record the variance?';
+      if(confirm(msg)){ body.acknowledged=true; r=await api(body); }
       else { btn.disabled=false; btn.textContent='Post daily sales'; return; }
     }
     if(!r.ok){ $('closeErr').textContent=errMsg(r.error); if(r.error==='AUTH') return logoutStale(); }
-    else { toast('Daily sales posted ✓  ' + r.status); }
+    else { toast('Daily sales posted ✓  '+r.status); }
   }catch(e){ $('closeErr').textContent=e.message; }
   btn.disabled=false; btn.textContent='Post daily sales';
 }
 
+/* ---------- summary + chart ---------- */
+var SUM=null;
+function kDateOffset(n){ var p=kuchingParts(); var d=new Date(Number(p.year),Number(p.month)-1,Number(p.day)+n); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+async function loadSummary(){ $('sErr').textContent=''; try{ SUM=await api(authed({action:'summary'})); renderSummary(); }catch(e){ $('sErr').textContent=e.message; } }
+function tile(l,v){ return '<div class="tile"><div class="tl">'+esc(l)+'</div><div class="tv">'+esc(v)+'</div></div>'; }
+function renderSummary(){
+  if(!SUM){ return; }
+  var p=segVal('sPeriod'), today=kDateOffset(0), yday=kDateOffset(-1);
+  var inP=function(ds){ ds=String(ds).slice(0,10); if(p==='today')return ds===today; if(p==='yesterday')return ds===yday; if(p==='mtd')return ds.slice(0,7)===today.slice(0,7); return false; };
+  var netSales=0, covers=0, cashBills=0, trfOut=0, trfIn=0, shortT=0, excessT=0;
+  (SUM.closings||[]).forEach(function(x){ if(inP(x.business_date)){ netSales+=Number(x.net_sales)||0; covers+=Number(x.covers)||0; shortT+=Number(x.short)||0; excessT+=Number(x.extra)||0; } });
+  (SUM.cashbills||[]).forEach(function(x){ if(inP(x.bill_date||x.created_at)) cashBills+=Number(x.amount)||0; });
+  (SUM.transfers||[]).forEach(function(x){ if(inP(x.transfer_date)){ if(x.from_branch===SUM.branch) trfOut+=Number(x.total_cost)||0; if(x.to_branch===SUM.branch) trfIn+=Number(x.total_cost)||0; } });
+  $('sTiles').innerHTML=tile('Net sales',money(netSales))+tile('Cash bills',money(cashBills))+
+    tile('Short',money(shortT))+tile('Excess',money(excessT))+
+    tile('Transfers out',money(trfOut))+tile('Transfers in',money(trfIn))+
+    tile('Covers',String(covers));
+  renderChart();
+}
+function renderChart(){
+  if(!SUM){ return; }
+  var days=[]; for(var i=13;i>=0;i--) days.push(kDateOffset(-i));
+  var map={}; (SUM.closings||[]).forEach(function(x){ var d=String(x.business_date).slice(0,10); map[d]=(map[d]||0)+(Number(x.net_sales)||0); });
+  var vals=days.map(function(d){ return map[d]||0; }), max=Math.max.apply(null, vals.concat([1]));
+  var w=320,h=120,bw=w/days.length,bars='',labels='';
+  vals.forEach(function(v,i){ var bh=Math.round((v/max)*(h-20)); var x=i*bw+2, y=h-bh-14; bars+='<rect x="'+x+'" y="'+y+'" width="'+(bw-4)+'" height="'+Math.max(bh,0)+'" rx="2" fill="var(--green)"></rect>'; if(i%3===0) labels+='<text x="'+(i*bw+bw/2)+'" y="'+h+'" font-size="8" text-anchor="middle" fill="var(--mut)">'+d_slice(days[i])+'</text>'; });
+  $('sChart').innerHTML='<svg viewBox="0 0 '+w+' '+h+'" width="100%" height="'+h+'" preserveAspectRatio="none">'+bars+labels+'</svg>';
+}
+function d_slice(d){ return String(d).slice(5); }
+
 /* ---------- browse ---------- */
 async function loadBrowse(){
-  $('listBills').innerHTML='<div class="meta">Loading…</div>';
-  $('listCloses').innerHTML='<div class="meta">Loading…</div>';
+  ['listBills','listCloses','listInvoices','listTransfers'].forEach(function(id){ $(id).innerHTML='<div class="meta">Loading…</div>'; });
   try{
-    var rb = await api(authed({ action:'listCashbills', date:kuchingDate() }));
-    renderBills(rb.ok?rb.rows:[]);
-    var rc = await api(authed({ action:'listClosings' }));
-    renderCloses(rc.ok?rc.rows:[]);
+    var rb = await api(authed({ action:'listCashbills', date:kuchingDate() })); renderBills(rb.ok?rb.rows:[]);
+    var rc = await api(authed({ action:'listClosings' })); renderCloses(rc.ok?rc.rows:[]);
+    var ri = await api(authed({ action:'listInvoices' })); renderInvoices(ri.ok?ri.rows:[]);
+    var rt = await api(authed({ action:'listTransfers' })); renderTransfers(rt.ok?rt.rows:[]);
   }catch(e){ $('listBills').innerHTML='<div class="meta">'+e.message+'</div>'; }
 }
 function renderBills(rows){
@@ -445,12 +638,28 @@ function renderBills(rows){
   }).join('');
 }
 function renderCloses(rows){
-  if(!rows.length){ $('listCloses').innerHTML='<div class="meta">No closings yet.</div>'; return; }
+  if(!rows.length){ $('listCloses').innerHTML='<div class="meta">No daily sales yet.</div>'; return; }
   $('listCloses').innerHTML = rows.slice(0,14).map(function(x){
     var cls = x.status==='TALLIED'?'st-tallied':(x.status==='SHORT'?'st-short':'st-extra');
-    return '<div class="item"><div class="r1"><span>'+esc(x.business_date)+'</span>'+
-           '<span class="pill '+cls+'">'+esc(x.status)+'</span></div>'+
-           '<div class="r2">Counted '+money(x.cash_counted)+' · var '+money(x.variance)+' · '+esc(x.username)+'</div></div>';
+    var v = (Number(x.extra)||0) - (Number(x.short)||0);
+    return '<div class="item"><div class="r1"><span>'+esc(String(x.business_date).slice(0,10))+'</span>'+
+           '<span>'+money(x.net_sales)+'</span></div>'+
+           '<div class="r2"><span class="pill '+cls+'">'+esc(x.status)+'</span> var '+money(v)+' · '+esc(x.username)+'</div></div>';
+  }).join('');
+}
+function renderInvoices(rows){
+  if(!rows.length){ $('listInvoices').innerHTML='<div class="meta">No invoices yet.</div>'; return; }
+  $('listInvoices').innerHTML = rows.slice(0,14).map(function(x){
+    return '<div class="item"><div class="r1"><span>'+esc(x.supplier)+'</span><span>'+money(x.amount)+'</span></div>'+
+           '<div class="r2">'+esc(x.invoice_no)+' · '+esc(String(x.invoice_date).slice(0,10))+' · '+esc(x.pay_status||'')+'</div></div>';
+  }).join('');
+}
+function renderTransfers(rows){
+  if(!rows.length){ $('listTransfers').innerHTML='<div class="meta">No transfers yet.</div>'; return; }
+  $('listTransfers').innerHTML = rows.slice(0,14).map(function(x){
+    var dir = x.from_branch===SESSION.staff.branch ? ('→ '+esc(x.to_branch)) : ('← '+esc(x.from_branch));
+    return '<div class="item"><div class="r1"><span>'+dir+'</span><span>'+money(x.total_cost)+'</span></div>'+
+           '<div class="r2">'+esc(String(x.transfer_date).slice(0,10))+' · '+esc(x.username)+(x.note?' · '+esc(x.note):'')+'</div></div>';
   }).join('');
 }
 
